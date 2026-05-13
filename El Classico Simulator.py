@@ -95,6 +95,12 @@ subbed_off = {"Barcelona": set(),
             "Real Madrid": set()}
 
 def simulate_match():
+    """
+    Starts the simulation and simulates minute by minute.
+
+    Substitutions occur at minute 60, 80, and 90.
+    Gives halftime and fulltime recaps.
+    """
     added_time = random.randint(1, 6)  # Random added time between 1 and 5 minutes   
     for minute in range(1, 46 + added_time): # First half starts
         generate_goal(minute)
@@ -118,17 +124,33 @@ def simulate_match():
     print(f"\nFinal Score: {current_stats['Goals']['Barcelona']} - {current_stats['Goals']['Real Madrid']}") # Fulltime
     input("Fulltime! Press Enter for the full match recap... ")
     goal_recap()
+    man_of_the_match()
     return
 
 def goal_recap():
+    """
+    Displays a recap of all goals scored during the match at that point in the simulation.
+    
+    Includes: the minute, team, goal scorer, and assist provider (for all goals).
+    """
     for minute in events:
         for i in range(len(events[minute]["team"])):
             team = events[minute]["team"][i]
             scorer = events[minute]["goal_scorer"][i]
             assister = events[minute]["assist_scorer"][i]
-            print(f"{minute}:\t{team} - {scorer} (Assist: {assister})")
+            if "(Penalty Missed)" in team:
+                print(f"{minute}:\t{team.replace("(Penalty Missed)", "")} - {scorer} (Penalty Missed)")
+            elif "(P)" in scorer or assister == "None":
+                print(f"{minute}:\t{team} - {scorer}")
+            else:
+                print(f"{minute}:\t{team} - {scorer} (Assist: {assister})")
 
 def substitutions():
+    """
+    Substitutes a player from each team at random, for players in the same position.
+
+    Only one player from each team is substituted per function call.
+    """
     for team in current_XI:
         positions = list(current_XI[team].keys())
         random.shuffle(positions)
@@ -153,8 +175,15 @@ def substitutions():
     input("Press Enter to continue... ")
     return
 
+def generate_goal(minute: int):
+    """
+    Generates a random number to determine if a goal is scored in a given minute, for both teams.
 
-def generate_goal(minute):
+    Odds of a goal being scored in any given minute are 7.3% (11/150).
+    If a goal is scored, the odds of it being scored by Barcelona are 6/11, and the odds of it being scored by Real Madrid are 5/11.
+    
+    @param minute: the current minute of the match being simulated.
+    """
     goal_chance = random.randint(1, 150)
     if goal_chance > 11:  # 7.3% chance of a goal
         print(f"{minute}:\t{current_stats["Goals"]["Barcelona"]} - {current_stats["Goals"]["Real Madrid"]} ...")
@@ -171,7 +200,15 @@ def generate_goal(minute):
             normal_goal("Real Madrid", minute)
     return
 
-def penalty(team, minute):
+def penalty(team: str, minute: int):
+    """
+    Simulates a penalty for the given team at the given minute.
+
+    80% chance of the penalty being scored, 20% chance of it being missed.
+
+    @param team: the team awarded the penalty ("Barcelona" or "Real Madrid").
+    @param minute: the current minute of the match being simulated.
+    """
     print(f"{minute}: Penalty awarded to {team}!")
     input("Press Enter to simulate the penalty... ")
     goal_chance = random.randint(1, 100)
@@ -182,12 +219,18 @@ def penalty(team, minute):
         return update_on_goal(team, minute, best_player_name, "None", True)
     else:
         print(f"{best_player_name} has missed the penalty!")
-        print(f"{minute}: {current_stats['Goals']['Barcelona']} - {current_stats['Goals']['Real Madrid']} ...")
+        print(f"{minute}:\t{current_stats['Goals']['Barcelona']} - {current_stats['Goals']['Real Madrid']} ...")
         input("Press Enter to continue... ")
         update_events(team, minute, best_player_name, "None", False, True)
         return
 
-def normal_goal(team, minute): 
+def normal_goal(team: str, minute: int):
+    """
+    Assigns a goal scorer and assist provider for a normal goal scored by the given team at the given minute, and updates the match stats and events accordingly.
+
+    @param team: the team that scored the goal ("Barcelona" or "Real Madrid").
+    @param minute: the current minute of the match being simulated.
+    """
     goal_raffle = []
     assist_raffle = []
     for stats in current_XI[team].values():
@@ -198,7 +241,16 @@ def normal_goal(team, minute):
     assist_scorer = random.choice(assist_raffle)   
     return update_on_goal(team, minute, goal_scorer, assist_scorer, False)
 
-def update_on_goal(team, minute, goal_scorer, assist_scorer, penalty):
+def update_on_goal(team: str, minute: int, goal_scorer: str, assist_scorer: str, penalty: bool):
+    """
+    Updates the match stats and events when a goal is scored.
+
+    @param team: the team that scored the goal ("Barcelona" or "Real Madrid").
+    @param minute: the current minute of the match being simulated.
+    @param goal_scorer: the player who scored the goal.
+    @param assist_scorer: the player who provided the assist.
+    @param penalty: a boolean indicating whether the goal was scored from a penalty.
+    """
     current_stats["Goals"][team] += 1
     if penalty == True:
         print(f"{team} scored the penalty! Penalty converted by {goal_scorer}.")
@@ -212,7 +264,17 @@ def update_on_goal(team, minute, goal_scorer, assist_scorer, penalty):
     print(f"{minute}:\t{current_stats["Goals"]["Barcelona"]} - {current_stats["Goals"]["Real Madrid"]} ...")
     input("Press Enter to continue... ")
 
-def update_events(team, minute, goal_scorer, assist_scorer, penalty, penalty_missed):
+def update_events(team: str, minute: int, goal_scorer: str, assist_scorer: str, penalty: bool, penalty_missed: bool):
+    """
+    Updates the events dictionary with information about goals scored during the match.
+
+    @param team: the team that scored the goal ("Barcelona" or "Real Madrid").
+    @param minute: the current minute of the match being simulated.
+    @param goal_scorer: the player who scored the goal.
+    @param assist_scorer: the player who provided the assist.
+    @param penalty: a boolean indicating whether the goal was scored from a penalty.
+    @param penalty_missed: a boolean indicating whether a penalty was missed.
+    """
     if minute in events.keys():
         if penalty_missed == True:
             events[minute]["team"].append("(Penalty Missed) " + team)
@@ -243,6 +305,44 @@ def update_events(team, minute, goal_scorer, assist_scorer, penalty, penalty_mis
                 "goal_scorer": [goal_scorer],
                 "assist_scorer": [assist_scorer if assist_scorer != goal_scorer else "None"]}
 
+def man_of_the_match():
+    """
+    Determines the man of the match based on goal contributions (goals + assists) and displays the result.
+    """
+    contributions = {}
+    for event in events.values():
+        for event_during_minute in range(len(event["team"])):
+            if "(Penalty Missed)" in event["team"][event_during_minute]:
+                continue
+            else:
+                # Count the goal contribution for the goal scorer and assist provider (if there is one).
+                goal_scorer = event["goal_scorer"][event_during_minute]
+                if "(P)" in goal_scorer:
+                    goal_scorer = goal_scorer.replace("(P)", "")
+                if goal_scorer in contributions:
+                    contributions[goal_scorer] += 1
+                else:
+                    contributions[goal_scorer] = 1
+                assist_scorer = event["assist_scorer"][event_during_minute]
+                if assist_scorer != "None":
+                    if assist_scorer in contributions:
+                        contributions[assist_scorer] += 1
+                    else:
+                        contributions[assist_scorer] = 1
+    motm_candidates = [player for player, contribution in contributions.items() if contribution == max(contributions.values()) 
+                       and player != "None"]
+    if len(motm_candidates) == 0:
+        for stats in current_XI["Barcelona"].values():
+            motm_candidates.append(stats["name"])
+        for stats in current_XI["Real Madrid"].values():
+            motm_candidates.append(stats["name"])
+        motm = random.choice(motm_candidates)
+    else:
+        motm = random.choice(motm_candidates)
+    print(f"\nMan of the Match: {motm}!")
+    return
+
 input("\nPress Enter to start the El Classico match simulation... ")
 simulate_match()
 input("\nMatch simulation ended. Press Enter to exit... ")
+quit
